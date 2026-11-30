@@ -1,0 +1,238 @@
+"""Glossary, mixed-language normalizer, and Hindi/Devanagari number converter."""
+
+import re
+from typing import Dict, List, Tuple
+
+DEVANAGARI_DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")
+
+NUMBER_WORDS: Dict[str, str] = {
+    # Devanagari ordinals & cardinals
+    "पहला": "1",
+    "पहली": "1",
+    "एक": "1",
+    "दूसरा": "2",
+    "दूसरी": "2",
+    "दो": "2",
+    "तीसरा": "3",
+    "तीसरी": "3",
+    "तीन": "3",
+    "चौथा": "4",
+    "चौथी": "4",
+    "चार": "4",
+    "पांचवां": "5",
+    "पाँचवाँ": "5",
+    "पांचवा": "5",
+    "पाँच": "5",
+    "पांच": "5",
+    "छठा": "6",
+    "छठवां": "6",
+    "छह": "6",
+    "छः": "6",
+    "सातवां": "7",
+    "सातवाँ": "7",
+    "सातवा": "7",
+    "सात": "7",
+    "आठवां": "8",
+    "आठवाँ": "8",
+    "आठवा": "8",
+    "आठ": "8",
+    "नौवां": "9",
+    "नौवाँ": "9",
+    "नौवा": "9",
+    "नौ": "9",
+    "दसवां": "10",
+    "दस": "10",
+    # Roman Hindi ordinals & cardinals
+    "pehla": "1",
+    "ek": "1",
+    "1st": "1",
+    "doosra": "2",
+    "dusra": "2",
+    "do": "2",
+    "2nd": "2",
+    "teesra": "3",
+    "tisra": "3",
+    "teen": "3",
+    "3rd": "3",
+    "chautha": "4",
+    "char": "4",
+    "chaar": "4",
+    "4th": "4",
+    "paanchva": "5",
+    "panchva": "5",
+    "paanch": "5",
+    "panch": "5",
+    "5th": "5",
+    "chhatha": "6",
+    "chhah": "6",
+    "chhe": "6",
+    "che": "6",
+    "6th": "6",
+    "saatva": "7",
+    "saatvan": "7",
+    "satva": "7",
+    "satvan": "7",
+    "saat": "7",
+    "sat": "7",
+    "7th": "7",
+    "aathva": "8",
+    "aathvan": "8",
+    "athva": "8",
+    "athvan": "8",
+    "aath": "8",
+    "ath": "8",
+    "8th": "8",
+    "nauva": "9",
+    "nauvan": "9",
+    "nau": "9",
+    "9th": "9",
+    "dasva": "10",
+    "das": "10",
+    "10th": "10",
+}
+
+# Ordered longest-first phrase replacements (Devanagari + Roman + dialect)
+PHRASE_SYNONYMS: List[Tuple[str, str]] = [
+    ("blood pressure", "bp"),
+    ("bee-pee", "bp"),
+    ("bee pee", "bp"),
+    ("b.p.", "bp"),
+    ("बी.पी.", "bp"),
+    ("बीपी", "bp"),
+    ("बी पी", "bp"),
+    ("रक्तचाप", "bp"),
+    ("peeache-see", "phc"),
+    ("pee ache see", "phc"),
+    ("p.h.c.", "phc"),
+    ("पीएचसी", "phc"),
+    ("पी एच सी", "phc"),
+    ("स्वास्थ्य केंद्र", "phc"),
+    ("अस्पताल", "phc"),
+    ("bhejwa", "bheja"),
+    ("भेजवा", "bheja"),
+    ("भेजा", "bheja"),
+    ("रेफर किया", "bheja"),
+    ("रेफर", "refer"),
+    ("referred", "refer"),
+    ("hamar", "hamara"),
+    ("हमार", "hamara"),
+    ("aawat baa", "aata hai"),
+    ("आवत बा", "aata hai"),
+    ("baa", "hai"),
+    ("बा", "hai"),
+    ("hai na", "hai"),
+    ("है ना", "hai"),
+    ("पैरों में सूजन", "pair sujan"),
+    ("पैर में सूजन", "pair sujan"),
+    ("pairon mein sujan", "pair sujan"),
+    ("pair mein sujan", "pair sujan"),
+    ("सूजन", "sujan"),
+    ("soojan", "sujan"),
+    ("swelling", "sujan"),
+    ("चक्कर", "chakkar"),
+    ("dizziness", "chakkar"),
+    ("रक्तस्राव", "khoon"),
+    ("खून", "khoon"),
+    ("khun", "khoon"),
+    ("bleeding", "khoon"),
+    ("महीना", "mahina"),
+    ("महीने", "mahina"),
+    ("माह", "mahina"),
+    ("maheena", "mahina"),
+    ("month", "mahina"),
+    ("ज़्यादा", "zyada"),
+    ("ज्यादा", "zyada"),
+    ("jyada", "zyada"),
+    ("zada", "zyada"),
+    ("अधिक", "zyada"),
+    ("बढ़ा", "zyada"),
+    ("high", "zyada"),
+    ("कम", "kam"),
+    ("low", "kam"),
+    ("तेज सिर दर्द", "tez sir dard"),
+    ("तेज़ सिर दर्द", "tez sir dard"),
+    ("सिर दर्द", "sir dard"),
+    ("सर दर्द", "sir dard"),
+    ("सिरदर्द", "sir dard"),
+    ("sar dard", "sir dard"),
+    ("headache", "sir dard"),
+    ("severe headache", "tez sir dard"),
+    ("बुखार", "bukhar"),
+    ("bukhaar", "bukhar"),
+    ("fever", "bukhar"),
+    ("नवजात शिशु", "navjaat"),
+    ("नवजात", "navjaat"),
+    ("शिशु", "navjaat"),
+    ("newborn", "navjaat"),
+    ("navjat", "navjaat"),
+    ("हिल नहीं रहा", "hil nahi raha"),
+    ("हिल नहीं रही", "hil nahi raha"),
+    ("बच्चा हिल नहीं रहा", "bachcha hil nahi raha"),
+    ("reduced fetal movement", "bachcha hil nahi raha"),
+    ("टीबी", "tb"),
+    ("t.b.", "tb"),
+    ("दवा छोड़ी", "dawa chhodi"),
+    ("दवाई नहीं ली", "dawa chhodi"),
+    ("dawai nahi li", "dawa chhodi"),
+    ("goli chhooti", "dawa chhodi"),
+    ("missed dose", "dawa chhodi"),
+    ("missing doses", "dawa chhodi"),
+    ("टीटी इंजेक्शन", "tt injection"),
+    ("टीटी", "tt"),
+    ("t.t.", "tt"),
+    ("इंजेक्शन", "injection"),
+    ("टीकाकरण", "teeka"),
+    ("टीका", "teeka"),
+    ("tika", "teeka"),
+    ("immunisation", "teeka"),
+    ("immunization", "teeka"),
+    ("आज", "aaj"),
+    ("कल", "kal"),
+    ("परसों", "parso"),
+    ("today", "aaj"),
+    ("tomorrow", "kal"),
+    ("सुनीता देवी", "sunita devi"),
+    ("सुनीता कुमारी", "sunita kumari"),
+    ("गीता देवी", "geeta devi"),
+    ("रेखा", "rekha"),
+    ("मीना", "meena"),
+    ("अनीता", "anita"),
+]
+
+# Known domain tokens (used to highlight unrecognized/low-confidence words in UI)
+KNOWN_DOMAIN_TOKENS = {
+    "bp", "phc", "bheja", "refer", "sujan", "pair", "chakkar", "khoon",
+    "mahina", "zyada", "kam", "sir", "dard", "tez", "bukhar", "navjaat",
+    "bachcha", "hil", "nahi", "raha", "tb", "dawa", "chhodi", "tt",
+    "injection", "teeka", "aaj", "kal", "parso", "mein", "me", "ka", "ki",
+    "ke", "hai", "hain", "ko", "se", "aur", "ya", "hamara", "gaon", "aata",
+    "normal", "theek", "sahi", "galat", "1", "2", "3", "4", "5", "6", "7",
+    "8", "9", "10",
+}
+
+
+def normalize_text(text: str) -> str:
+    """Normalize mixed Hindi/Devanagari/Bhojpuri/English transcript into canonical lowercase stream."""
+    if not text:
+        return ""
+
+    cleaned = text.translate(DEVANAGARI_DIGITS).lower().strip()
+    # Replace punctuation except hyphens inside words and periods in numbers
+    cleaned = re.sub(r"[,।!?\"'()\[\]{}:;]+", " ", cleaned)
+
+    # Apply multi-word and single-word phrase synonyms
+    for src, dst in PHRASE_SYNONYMS:
+        if src in cleaned:
+            cleaned = cleaned.replace(src, f" {dst} ")
+
+    # Convert number words to digits token-by-token
+    tokens = cleaned.split()
+    out_tokens: List[str] = []
+    for tok in tokens:
+        tok_stripped = tok.strip(".,-")
+        if tok_stripped in NUMBER_WORDS:
+            out_tokens.append(NUMBER_WORDS[tok_stripped])
+        else:
+            out_tokens.append(tok_stripped)
+
+    return " ".join(t for t in out_tokens if t)
