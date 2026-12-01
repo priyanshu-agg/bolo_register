@@ -30,6 +30,12 @@ ASHA workers (often aged 25–45 in rural UP, Bihar, MP, Rajasthan, and Odisha) 
 
 ---
 
+## Live Demo
+
+- **Deployed App (Streamlit Community Cloud):** `https://boloregister.streamlit.app/` *(Open in Chrome over HTTPS and allow microphone access.)*
+
+---
+
 ## Screenshots
 
 > Add screenshots of the **Bolo** home screen, **HIGH RISK** banner with trigger words, **Register** table, **Mahine ka hisaab** report, and **ANM alerts** tab here.
@@ -38,23 +44,38 @@ ASHA workers (often aged 25–45 in rural UP, Bihar, MP, Rajasthan, and Odisha) 
 
 ## How to Run
 
+### Option 1: Use the Deployed App (No Setup)
+
+1. Open `https://boloregister.streamlit.app/` in **Google Chrome**.
+2. Allow microphone access when prompted.
+
+### Option 2: Run Locally with Docker (Recommended for Local Dev)
+
 1. Clone this repository and start the app with Docker Compose (no `.env` file or API keys needed):
 
    ```bash
    docker compose up --build
    ```
 
-2. Open **http://localhost:8501** in your browser.
+2. Open **http://localhost:8501** in Chrome.
+
+### Option 3: Run Locally without Docker
+
+```bash
+pip install -r requirements.txt
+streamlit run app.py
+```
 
 > **Important:** Use Chrome, allow the microphone, and open via `localhost` or HTTPS.
 
 ### Optional AI Upgrade
 
-The app works 100% keylessly using the browser's Web Speech API (`hi-IN` / `en-IN`) and deterministic parsing/risk rules. If you want to unlock optional Whisper audio transcription (`st.audio_input`), copy `.env.example` to `.env` and add either `GROQ_API_KEY` or `OPENAI_API_KEY`:
-
-```bash
-cp .env.example .env
-```
+The app works 100% keylessly using the browser's Web Speech API (`hi-IN` / `en-IN`) and deterministic parsing/risk rules. To unlock optional Whisper audio transcription (`st.audio_input`):
+- **Local:** Copy `.env.example` to `.env` and add `GROQ_API_KEY` or `OPENAI_API_KEY`:
+  ```bash
+  cp .env.example .env
+  ```
+- **Streamlit Community Cloud:** Add `GROQ_API_KEY` or `OPENAI_API_KEY` in **App Settings → Secrets**.
 
 ---
 
